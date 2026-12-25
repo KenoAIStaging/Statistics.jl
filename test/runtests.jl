@@ -655,6 +655,44 @@ end
     end
 end
 
+@testset "cov and cor of vectors with dims" begin
+    @test cov([1, 2, 3], dims=1) == fill(1.0, 1, 1)
+    @test cov([1, 2, 3], [1, 3, 2], dims=1) == fill(0.5, 1, 1)
+    @test cor([1, 2, 3], dims=1) == fill(1.0, 1, 1)
+    @test cor([1, 2, 3], [1, 3, 2], dims=1) ≈ fill(0.5, 1, 1)
+    @test_throws DimensionMismatch cov([1, 2], [1, 2, 3], dims=1)
+    @test_throws DimensionMismatch cor([1, 2], [1, 2, 3], dims=1)
+
+    @test @inferred(cov([1, 2, 3], dims=:)) === 1.0
+    @test @inferred(cov([1, 2, 3], [1, 3, 2], dims=:)) === 0.5
+    @test @inferred(cor([1, 2, 3], dims=:)) === 1.0
+    @test @inferred(cor([1, 2, 3], [1, 3, 2], dims=:)) ≈ 0.5
+
+    cov_uncorrected(args...; kwargs...) = cov(args...; corrected=false, kwargs...)
+    for f in (cov, cov_uncorrected, cor),
+        (x, y) in (([1.0, 2.0, 4.0, 7.0], [2.0, 1.0, 5.0, 3.0]),
+                   (Float32[1, 2, 4, 7], Float32[2, 1, 5, 3]),
+                   ([1, 2, 4, 7], [2, 1, 5, 3]),
+                   ([1.0 + 2im, 2.0, 4.0im, 7.0], [2.0im, 1.0, 5.0 - 1im, 3.0]),
+                   (1:4, 2.0:-0.5:0.5),
+                   ([1.0], [2.0]))
+        T = typeof(f(x, y))
+        X, Y = reshape(x, :, 1), reshape(y, :, 1)
+        @test only(f(x, dims=1)) ≈ f(x) nans=true
+        @test only(f(x, y, dims=1)) ≈ f(x, y) nans=true
+        for vd in [1, 2]
+            # same as for matrices with one column
+            Cxx = @inferred f(x, dims=vd)
+            @test isa(Cxx, Matrix{T})
+            @test Cxx ≈ f(X, dims=vd) nans=true
+            Cxy = @inferred f(x, y, dims=vd)
+            @test isa(Cxy, Matrix{T})
+            @test Cxy ≈ f(X, Y, dims=vd) nans=true
+            @test isequal(f(x, x, dims=vd), Cxx)
+        end
+    end
+end
+
 @testset "quantile" begin
     @test quantile([1,2,3,4],0.5) ≈ 2.5
     @test quantile([1,2,3,4],[0.5]) ≈ [2.5]
@@ -1107,4 +1145,9 @@ end
     @test isequal(cor(mx, Int[]), fill(NaN, 2, 1))
     @test isequal(cov(Int[], my), fill(-0.0, 1, 3))
     @test isequal(cor(Int[], my), fill(NaN, 1, 3))
+
+    @test isequal(cov(Int[], dims=1), fill(-0.0, 1, 1))
+    @test isequal(cor(Int[], dims=1), fill(1.0, 1, 1))
+    @test isequal(cov(Int[], Int[], dims=1), fill(-0.0, 1, 1))
+    @test isequal(cor(Int[], Int[], dims=1), fill(NaN, 1, 1))
 end
