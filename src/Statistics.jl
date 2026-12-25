@@ -581,12 +581,21 @@ covm(x::AbstractVecOrMat, xmean, y::AbstractVecOrMat, ymean, vardim::Int=1; corr
 
 # cov (API)
 """
-    cov(x::AbstractVector; corrected::Bool=true)
+    cov(x::AbstractVector; corrected::Bool=true[, dims])
 
 Compute the variance of the vector `x`. If `corrected` is `true` (the default) then the sum
 is scaled with `n-1`, whereas the sum is scaled with `n` if `corrected` is `false` where `n = length(x)`.
+
+If `dims` is provided, `x` is treated as a matrix with one column, and the result is a matrix
+(of size 1×1 for `dims=1`).
 """
-cov(x::AbstractVector; corrected::Bool=true) = covm(x, mean(x); corrected=corrected)
+function cov(x::AbstractVector; corrected::Bool=true, dims::Union{Int,Colon}=:)
+    if dims isa Int
+        cov(reshape(x, :, 1); dims=dims, corrected=corrected)
+    else
+        covm(x, mean(x); corrected=corrected)
+    end
+end
 
 """
     cov(X::AbstractMatrix; dims::Int=1, corrected::Bool=true)
@@ -599,15 +608,22 @@ cov(X::AbstractMatrix; dims::Int=1, corrected::Bool=true) =
     covm(X, _vmean(X, dims), dims; corrected=corrected)
 
 """
-    cov(x::AbstractVector, y::AbstractVector; corrected::Bool=true)
+    cov(x::AbstractVector, y::AbstractVector; corrected::Bool=true[, dims])
 
 Compute the covariance between the vectors `x` and `y`. If `corrected` is `true` (the
 default), computes ``\\frac{1}{n-1}\\sum_{i=1}^n (x_i-\\bar x) (y_i-\\bar y)^*`` where
 ``*`` denotes the complex conjugate and `n = length(x) = length(y)`. If `corrected` is
 `false`, computes ``\\frac{1}{n}\\sum_{i=1}^n (x_i-\\bar x) (y_i-\\bar y)^*``.
+
+If `dims` is provided, `x` and `y` are treated as matrices with one column, and the result is
+a matrix (of size 1×1 for `dims=1`).
 """
-function cov(x::AbstractVector, y::AbstractVector; corrected::Bool=true)
-    if x === y
+function cov(x::AbstractVector, y::AbstractVector; corrected::Bool=true, dims::Union{Int,Colon}=:)
+    if dims isa Int
+        X = reshape(x, :, 1)
+        Y = x === y ? X : reshape(y, :, 1)
+        cov(X, Y; dims=dims, corrected=corrected)
+    elseif x === y
         cov(x; corrected=corrected)
     else
         covm(x, mean(x), y, mean(y); corrected=corrected)
@@ -739,12 +755,20 @@ corm(x::AbstractVecOrMat, xmean, y::AbstractVecOrMat, ymean, vardim::Int=1) =
 
 # cor
 """
-    cor(x::AbstractVector)
+    cor(x::AbstractVector[; dims])
 
 Return the number one.
+
+If `dims` is provided, `x` is treated as a matrix with one column, and the result is a matrix
+(of size 1×1 for `dims=1`).
 """
-cor(x::AbstractVector{T}) where {T} =
-    T === Missing ? missing : one(float(nonmissingtype(T)))
+function cor(x::AbstractVector{T}; dims::Union{Int,Colon}=:) where {T}
+    if dims isa Int
+        cor(reshape(x, :, 1); dims=dims)
+    else
+        T === Missing ? missing : one(float(nonmissingtype(T)))
+    end
+end
 
 """
     cor(X::AbstractMatrix; dims::Int=1)
@@ -754,12 +778,19 @@ Compute the Pearson correlation matrix of the matrix `X` along the dimension `di
 cor(X::AbstractMatrix; dims::Int=1) = corm(X, _vmean(X, dims), dims)
 
 """
-    cor(x::AbstractVector, y::AbstractVector)
+    cor(x::AbstractVector, y::AbstractVector[; dims])
 
 Compute the Pearson correlation between the vectors `x` and `y`.
+
+If `dims` is provided, `x` and `y` are treated as matrices with one column, and the result is
+a matrix (of size 1×1 for `dims=1`).
 """
-function cor(x::AbstractVector, y::AbstractVector)
-    if x === y
+function cor(x::AbstractVector, y::AbstractVector; dims::Union{Int,Colon}=:)
+    if dims isa Int
+        X = reshape(x, :, 1)
+        Y = x === y ? X : reshape(y, :, 1)
+        cor(X, Y; dims=dims)
+    elseif x === y
         cor(x)
     else
         corm(x, mean(x), y, mean(y))
